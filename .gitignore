@@ -1,0 +1,6 @@
+driver/out/
+driver/obj/
+pc/bin/
+pc/obj/
+android/.gradle/
+android/**/build/

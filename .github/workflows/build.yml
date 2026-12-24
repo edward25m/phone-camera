@@ -1,0 +1,103 @@
+name: Build Phone Camera
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+    inputs:
+      soak: { description: 'Long-session test, minutes', default: '5' }
+permissions:
+  contents: write
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: driver\build.cmd x64
+        shell: cmd
+      - run: driver\build.cmd x86
+        shell: cmd
+      - run: dotnet build pc/PhoneCamera.csproj -c Release -p:Version=1.0.${{ github.run_number }}
+      - uses: actions/upload-artifact@v4
+        with: { name: pc, path: pc/bin/Release/net48/PhoneCamera.exe, if-no-files-found: error }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.9' }
+      - run: gradle assembleRelease --no-daemon --stacktrace
+        working-directory: android
+      - run: mkdir out && cp android/app/build/outputs/apk/release/app-release.apk out/PhoneCamera.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: out/PhoneCamera.apk }
+  phonetest:
+    needs: android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
+          script: bash test/emulator.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-results
+          path: |
+            *.png
+            *.txt
+            frames.bin
+            last.jpg
+  pctest:
+    needs: [windows, phonetest]
+    runs-on: windows-latest
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: pc }
+      - uses: actions/download-artifact@v4
+        with: { name: phone-results }
+      - run: choco install ffmpeg-full -y --no-progress || choco install ffmpeg -y --no-progress; pip install pillow selenium; if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { exit 1 }
+        shell: pwsh
+      - run: ./test/windows.ps1 -SoakMinutes ${{ inputs.soak || '5' }}
+        shell: powershell
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pc-results
+          path: |
+            *.png
+            rec.mp4
+  release:
+    needs: [windows, android, phonetest, pctest]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: pc, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: out }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          name: Phone Camera 1.0.${{ github.run_number }}
+          body: |
+            **PC:** download PhoneCamera.exe and open it. Click Yes when Windows asks.
+            **Phone:** download PhoneCamera.apk and open it to install.
+          files: |
+            out/PhoneCamera.apk
+            out/PhoneCamera.exe
+          make_latest: true
