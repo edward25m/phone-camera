@@ -36,6 +36,7 @@ jobs:
   phonetest:
     needs: android
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -62,6 +63,7 @@ jobs:
             last.jpg
   pctest:
     needs: [windows, phonetest]
+    if: always() && needs.windows.result == 'success' && needs.phonetest.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 200
     steps:

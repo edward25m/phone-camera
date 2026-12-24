@@ -98,7 +98,8 @@ public class MainActivity extends Activity {
         if (!visible) return;
         CamService s = CamService.now;
         boolean on = s != null;
-        start.setText(on ? "Stop" : "Start"); Ui.bg(start, on ? Ui.STOP : Ui.GOOD);
+        String b = on ? "Stop" : "Start";
+        if (!b.contentEquals(start.getText())) { start.setText(b); Ui.bg(start, on ? Ui.STOP : Ui.GOOD); }
         flip.setAlpha(on ? 1 : .4f); flip.setEnabled(on);
         dim.setAlpha(on ? 1 : .4f); dim.setEnabled(on);
         String t; int c = Ui.TEXT, k = on ? s.link.state : -1;
@@ -111,8 +112,9 @@ public class MainActivity extends Activity {
         else { t = "Looking for your PC…\nOpen Phone Camera on the PC, on the same Wi-Fi or USB tethering"; c = Ui.WARN; }
         if (!t.contentEquals(state.getText())) state.setText(t);
         state.setTextColor(c);
-        if (!on) { view.setImageDrawable(null); drawn = null; }
-        hint.setText(on ? (CamService.shot == null ? "Opening the camera…" : "") : "Tap Start to use this phone as your PC's camera");
+        if (!on && view.getDrawable() != null) { view.setImageDrawable(null); drawn = null; }
+        String h = on ? (CamService.shot == null ? "Opening the camera…" : "") : "Tap Start to use this phone as your PC's camera";
+        if (!h.contentEquals(hint.getText())) hint.setText(h);
         ui.postDelayed(this::tick, 300);
     }
 
