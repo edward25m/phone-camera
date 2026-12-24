@@ -52,6 +52,8 @@ jobs:
           profile: pixel_6
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated -camera-front emulated
           script: bash test/emulator.sh
+      - run: pip install -q pillow --break-system-packages; python3 test/sheet.py 640 s1.png s2.png s3.png s4.png s5.png
+        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -76,6 +78,11 @@ jobs:
         shell: pwsh
       - run: ./test/windows.ps1 -SoakMinutes ${{ inputs.soak || '5' }}
         shell: powershell
+      - run: |
+          python test/sheet.py 480 waiting.png connected.png chrome.png
+          python test/sheet.py 300 edge.png r1.png r2.png r3.png
+        if: always()
+        shell: pwsh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
