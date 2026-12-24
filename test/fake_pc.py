@@ -21,7 +21,7 @@ while time.time() - t0 < secs:
     if time.time() - last > 1: c.sendall(b'C'); last = time.time()
 print('frames', len(frames), 'fps', len(frames) / secs, 'avg', sum(len(f[2]) for f in frames) // max(1, len(frames)), flush=True)
 c.close(); t1 = time.time()                       # cut the line: the app must come back by itself
-c, a = srv.accept(); i2, _ = hello(c); c.sendall(b'Y'); rd(c, 8)
+c, a = srv.accept(); i2, _ = hello(c); c.sendall(b'Y'); h = rd(c, 8); rd(c, struct.unpack('>I', h[:4])[0])
 print('reconnected after %.1fs same id %s' % (time.time() - t1, i2 == i), flush=True); assert i2 == i
 with open(out, 'wb') as f:
     for t, q, d in frames[-90:]: f.write(struct.pack('>IB', len(d), q) + d)
